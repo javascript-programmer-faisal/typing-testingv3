@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>বাংলা টাইপিং টেস্ট – 60s</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* caret */
+    .caret::after { content: ""; position: absolute; width: 2px; height: 1.4em; background: currentColor; animation: blink 1s step-end infinite; margin-left: -1px; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .no-select { user-select: none; }
+    .word span { position: relative; }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <!-- Header -->
+  <header class="bg-white border-b sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <h1 class="text-xl sm:text-2xl font-bold">বাংলা টাইপিং টেস্ট</h1>
+      <div class="flex items-center gap-3 text-sm">
+        <div class="flex items-center gap-1"><span class="font-semibold">সময়:</span> <span id="timeLeft" class="tabular-nums">60</span>s</div>
+        <div class="hidden sm:flex items-center gap-1"><span class="font-semibold">WPM:</span> <span id="wpm" class="tabular-nums">0</span></div>
+        <div class="hidden sm:flex items-center gap-1"><span class="font-semibold">সঠিকতা:</span> <span id="accuracy" class="tabular-nums">100%</span></div>
+        <button id="restartBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700">আবার শুরু</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <!-- Controls -->
+    <section class="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-white rounded-xl p-4 shadow">
+        <label class="text-sm text-gray-500">টেস্ট সময়</label>
+        <div class="mt-2 flex gap-2">
+          <button data-duration="15" class="dur btn">15s</button>
+          <button data-duration="30" class="dur btn">30s</button>
+          <button data-duration="60" class="dur btn active">60s</button>
+          <button data-duration="120" class="dur btn">120s</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow">
+        <label class="text-sm text-gray-500">মোড</label>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button data-mode="words" class="mode btn active">শব্দ</button>
+          <button data-mode="sentences" class="mode btn">বাক্য</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow">
+        <label class="text-sm text-gray-500">সহায়ক অপশন</label>
+        <div class="mt-2 flex flex-wrap gap-3 text-sm">
+          <label class="inline-flex items-center gap-2"><input id="showLiveWpm" type="checkbox" class="accent-blue-600" checked> লাইভ WPM</label>
+          <label class="inline-flex items-center gap-2"><input id="soundOn" type="checkbox" class="accent-blue-600"> শব্দ</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Custom Text Input -->
+    <div class="bg-white rounded-xl p-4 shadow mb-4">
+      <label class="text-sm text-gray-500">কাস্টম টেক্সট (বাংলা/English)</label>
+      <div class="mt-2 flex gap-2">
+        <input id="customText" type="text" class="border rounded px-3 py-1 w-full" placeholder="এখানে আপনার টেক্সট লিখুন..." />
+        <button id="setCustomText" class="px-3 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700">সেট করুন</button>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+      <div id="progress" class="h-2 bg-blue-600 w-0"></div>
+    </div>
+
+    <!-- Words Area -->
+    <section id="playground" class="mt-6 bg-white rounded-2xl shadow p-5 sm:p-7">
+      <div id="wordsBox" class="no-select text-2xl leading-relaxed min-h-[150px] sm:min-h-[180px] overflow-y-auto max-h-56"></div>
+      <input id="hiddenInput" class="opacity-0 absolute pointer-events-none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+        <!-- <div>স্পেস চাপুন পরের শব্দে যেতে। ভুল অক্ষর লাল, সঠিক সবুজ।</div> -->
+        <div class="flex items-center gap-4">
+          <div>সঠিক অক্ষর: <span id="correctChars" class="tabular-nums">0</span></div>
+          <div>ভুল অক্ষর: <span id="wrongChars" class="tabular-nums">0</span></div>
+          <div class="sm:hidden">WPM: <span id="wpmSm" class="tabular-nums">0</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="hidden mt-6 grid sm:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl p-5 shadow">
+        <div class="text-sm text-gray-500">WPM</div>
+        <div id="rWpm" class="text-3xl font-bold tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl p-5 shadow">
+        <div class="text-sm text-gray-500">সঠিকতা</div>
+        <div id="rAcc" class="text-3xl font-bold tabular-nums">0%</div>
+      </div>
+      <div class="bg-white rounded-xl p-5 shadow">
+        <div class="text-sm text-gray-500">সঠিক শব্দ</div>
+        <div id="rCorrectWords" class="text-3xl font-bold tabular-nums">0</div>
+      </div>
+      <div class="bg-white rounded-xl p-5 shadow">
+        <div class="text-sm text-gray-500">মোট কীস্ট্রোক</div>
+        <div id="rKeystrokes" class="text-3xl font-bold tabular-nums">0</div>
+      </div>
+      <div class="sm:col-span-4 flex items-center justify-between mt-2">
+        <button id="copyResult" class="px-4 py-2 rounded-lg border hover:bg-gray-50">রেজাল্ট কপি</button>
+        <button id="restartBtn2" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">আবার পরীক্ষা দাও</button>
+      </div>
+    </section>
+
+    <!-- Results Modal -->
+    <div id="resultModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 hidden">
+      <div class="bg-white rounded-xl shadow-xl p-8 max-w-xs w-full text-center">
+        <div class="text-xl font-bold mb-2">আপনার ফলাফল</div>
+        <div class="mb-2">WPM: <span id="modalWpm" class="font-mono"></span></div>
+        <div class="mb-2">সঠিকতা: <span id="modalAcc" class="font-mono"></span></div>
+        <div class="mb-2">ভুল অক্ষর: <span id="modalWrong" class="font-mono"></span></div>
+        <div class="mb-4">সময়: <span id="modalTime" class="font-mono"></span> সেকেন্ড</div>
+        <button id="closeModal" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">ঠিক আছে</button>
+      </div>
+    </div>
+
+    <!-- <p class="mt-6 text-center text-xs text-gray-500">এই ডেমোটি 10FastFingers-এর অনুপ্রাণিত; ব্র্যান্ড/ডিজাইন কপি নয়, কার্যকারিতা মিল রেখে তৈরি।</p> -->
+  </main>
+
+  <template id="wordTpl"><span class="word inline-block mr-2 mb-2"></span></template>
+
+  <audio id="sndCorrect" preload="auto"><source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQAA" type="audio/mp3"/></audio>
+  <audio id="sndWrong" preload="auto"><source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQAA" type="audio/mp3"/></audio>
+
+  <script>
+    // ---------- Helpers ----------
+    const $ = (q, el=document) => el.querySelector(q);
+    const $$ = (q, el=document) => Array.from(el.querySelectorAll(q));
+
+    // Basic Bengali words & short sentences (feel free to expand)
+    const WORDS = [
+      "আমি","তুমি","সে","আমরা","তারা","বাংলা","কীবোর্ড","শেখা","দ্রুত","টাইপ","স্কুল","কলেজ","কম্পিউটার","ইন্টারনেট","পড়াশোনা","পরীক্ষা","সঠিক","ভুল","সময়","অনুশীলন","ভালো","খারাপ","স্বপ্ন","লক্ষ্য","কোড","ডেভেলপার","ওয়েব","ডিজাইন","প্রযুক্তি","কাজ","সফলতা","পরিশ্রম","ক্লাস","শিক্ষক","ছাত্র","নিয়ম","অনলাইন","ভিডিও","প্লেলিস্ট","পরিকল্পনা","গতিবেগ","অভ্যাস","ধন্যবাদ","অনুগ্রহ","শুরু","শেষ","প্রতিদিন","মিনিট","শব্দ","বাক্য","অনেক","সহজ","কঠিন","সঠিকতা","অক্ষর","গতি","রেকর্ড","ফলাফল","পরীক্ষা","চেষ্টা","অভিজ্ঞতা"
+    ];
+
+    const SENTENCES = [
+      "আমি নিয়মিত টাইপিং অনুশীলন করি।",
+      "দ্রুত টাইপ করতে চাইলে প্রতিদিন চর্চা করতে হবে।",
+      "বাংলা কীবোর্ডে সঠিকভাবে টাইপ করা শিখুন।",
+      "সময় মেপে টেস্ট দিলে উন্নতি বোঝা যায়।",
+      "ভুল কমাতে ধীরে ধীরে নির্ভুল হওয়ার চেষ্টা করুন।",
+      "পরিশ্রম করলে সফলতা একদিন আসবেই।"
+    ];
+
+    // State
+    let duration = 60; // seconds
+    let timer = null, startedAt = null, timeLeft = duration;
+    let words = []; // array of strings
+    let currentWordIndex = 0;
+    let currentInput = "";
+    let correctChars = 0, wrongChars = 0, keystrokes = 0, correctWords = 0;
+    let mode = 'words';
+
+    const els = {
+      wordsBox: $('#wordsBox'),
+      tpl: $('#wordTpl'),
+      hidden: $('#hiddenInput'),
+      timeLeft: $('#timeLeft'),
+      wpm: $('#wpm'),
+      wpmSm: $('#wpmSm'),
+      acc: $('#accuracy'),
+      progress: $('#progress'),
+      correctChars: $('#correctChars'),
+      wrongChars: $('#wrongChars'),
+      results: $('#results'),
+      rWpm: $('#rWpm'), rAcc: $('#rAcc'), rCorrectWords: $('#rCorrectWords'), rKeystrokes: $('#rKeystrokes'),
+      copyResult: $('#copyResult'),
+      sndCorrect: $('#sndCorrect'),
+      sndWrong: $('#sndWrong'),
+      showLiveWpm: $('#showLiveWpm'),
+      soundOn: $('#soundOn'),
+    };
+
+    // Buttons style
+    function primeButtons(){
+      $$('.btn').forEach(b=>{
+        b.classList.add('px-3','py-1.5','rounded-lg','border');
+        b.classList.add('hover:bg-gray-50');
+      });
+      $$('.btn.active').forEach(b=>{
+        b.classList.add('bg-blue-600','text-white','border-blue-600');
+      });
+    }
+
+    function setActive(groupSel, el){
+      $$(groupSel).forEach(b=>b.classList.remove('active','bg-blue-600','text-white','border-blue-600'));
+      el.classList.add('active','bg-blue-600','text-white','border-blue-600');
+    }
+
+    function shuffle(arr){
+      for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+      return arr;
+    }
+
+    function genWords(){
+      const pool = mode==='words' ? WORDS : SENTENCES.flatMap(s=>s.split(' '));
+      const out = [];
+      while(out.length < 220){
+        shuffle(pool);
+        out.push(...pool.slice(0, 60));
+      }
+      return out.slice(0, 220);
+    }
+
+    function renderWords(){
+      els.wordsBox.innerHTML = '';
+      words.forEach((w,i)=>{
+        const node = els.tpl.content.cloneNode(true);
+        const span = node.querySelector('.word');
+        span.dataset.index = i;
+        span.innerHTML = w.split('').map(ch=>`<span class="char text-gray-500">${ch}</span>`).join('');
+        els.wordsBox.appendChild(node);
+      });
+      highlightCurrent();
+    }
+
+    function highlightCurrent(){
+      $$('.word').forEach(w=>w.classList.remove('bg-yellow-50','ring','ring-yellow-200'));
+      const active = $(`.word[data-index="${currentWordIndex}"]`);
+      if(!active) return;
+      active.classList.add('bg-yellow-50','rounded','ring','ring-yellow-200');
+      // caret
+      $$('.char').forEach(c=>c.classList.remove('caret'));
+      const pos = Math.min(currentInput.length, active.children.length-1);
+      const target = active.children[pos];
+      if(target) target.classList.add('caret');
+      // scroll into view (always show active word)
+      active.scrollIntoView({block: "center", behavior: "smooth"});
+    }
+
+    function updateStats(){
+      const elapsed = startedAt ? (Date.now()-startedAt)/1000 : 0;
+      const minutes = Math.max(elapsed, 1)/60; // avoid div/0 at start
+      const wpm = Math.round((correctChars/5) / minutes);
+      const acc = Math.round(correctChars * 100 / Math.max(1, (correctChars+wrongChars)));
+      if(els.showLiveWpm.checked){ els.wpm.textContent = wpm; els.wpmSm.textContent = wpm; }
+      els.acc.textContent = acc + '%';
+      els.correctChars.textContent = correctChars;
+      els.wrongChars.textContent = wrongChars;
+      els.timeLeft.textContent = Math.max(0, Math.ceil(timeLeft));
+      els.progress.style.width = ((duration - timeLeft) * 100 / duration) + '%';
+    }
+
+    function play(sound){ if(!els.soundOn.checked) return; try { sound.currentTime = 0; sound.play(); } catch(e){} }
+
+    function onType(e){
+      if(!timer){ startTimer(); }
+      if(e.inputType === 'insertFromPaste'){ return; } // disable paste
+
+      const word = words[currentWordIndex] || '';
+      // Accept only printables and backspace & space
+      let val = e.target.value;
+      // Space: commit word
+      if(val.endsWith(' ')){
+        const pure = val.trim();
+        commitWord(pure, word);
+        e.target.value = '';
+        currentInput = '';
+        return;
+      }
+
+      currentInput = val;
+      // Per char coloring
+      const active = $(`.word[data-index="${currentWordIndex}"]`);
+      if(!active) return;
+      const chars = $$('.char', active);
+      // Reset colors
+      chars.forEach(c=>{ c.classList.remove('text-green-600','text-red-600'); c.classList.add('text-gray-500'); });
+
+      for(let i=0;i<chars.length;i++){
+        const expected = chars[i].textContent;
+        const given = currentInput[i];
+        if(given == null) break;
+        if(given === expected){
+          chars[i].classList.remove('text-gray-500');
+          chars[i].classList.add('text-green-600');
+        } else {
+          chars[i].classList.remove('text-gray-500');
+          chars[i].classList.add('text-red-600');
+        }
+      }
+      highlightCurrent();
+    }
+
+    function commitWord(input, target){
+      // score by characters
+      const minLen = Math.min(input.length, target.length);
+      for(let i=0;i<minLen;i++){
+        keystrokes++;
+        if(input[i] === target[i]) correctChars++; else wrongChars++;
+      }
+      // extras typed
+      if(input.length > target.length){
+        const extra = input.length - target.length;
+        keystrokes += extra; wrongChars += extra;
+      }
+      // missed chars (not typed) don't count as keystroke
+      if(input === target) { correctWords++; play(els.sndCorrect); }
+      else { play(els.sndWrong); }
+
+      // lock color finalize
+      const active = $(`.word[data-index="${currentWordIndex}"]`);
+      if(active){
+        const chars = $$('.char', active);
+        // mark remaining unmatched as gray
+        for(let i=input.length;i<chars.length;i++){
+          chars[i].classList.add('text-gray-400');
+        }
+        active.classList.remove('ring','ring-yellow-200','bg-yellow-50');
+      }
+
+      currentWordIndex++;
+      highlightCurrent();
+      updateStats();
+    }
+
+    function startTimer(){
+      if(timer) return;
+      startedAt = Date.now();
+      const endAt = startedAt + duration*1000;
+      timer = setInterval(()=>{
+        timeLeft = Math.max(0, (endAt - Date.now())/1000);
+        updateStats();
+        if(timeLeft <= 0){ finish(); }
+      }, 100);
+    }
+
+    function finish(){
+      clearInterval(timer); timer = null; timeLeft = 0;
+      els.hidden.blur();
+      // final stats
+      const minutes = duration/60;
+      const wpm = Math.round((correctChars/5)/minutes);
+      const acc = Math.round(correctChars * 100 / Math.max(1, (correctChars+wrongChars)));
+      els.rWpm.textContent = wpm;
+      els.rAcc.textContent = acc + '%';
+      els.rCorrectWords.textContent = correctWords;
+      els.rKeystrokes.textContent = keystrokes;
+      els.results.classList.remove('hidden');
+
+      // Show modal popup
+      $('#modalWpm').textContent = wpm;
+      $('#modalAcc').textContent = acc + '%';
+      $('#modalWrong').textContent = wrongChars;
+      $('#modalTime').textContent = duration;
+      $('#resultModal').classList.remove('hidden');
+    }
+
+    // Modal close button
+    $('#closeModal').addEventListener('click', ()=>{
+      $('#resultModal').classList.add('hidden');
+    });
+
+    function reset(){
+      clearInterval(timer); timer = null;
+      startedAt = null; timeLeft = duration;
+      words = genWords(); currentWordIndex = 0; currentInput='';
+      correctChars=0; wrongChars=0; keystrokes=0; correctWords=0;
+      els.hidden.value='';
+      els.results.classList.add('hidden');
+      renderWords(); updateStats();
+      els.hidden.focus();
+    }
+
+    // Events
+    $('#restartBtn').addEventListener('click', reset);
+    $('#restartBtn2').addEventListener('click', reset);
+
+    els.hidden.addEventListener('beforeinput', (e)=>{
+      if(e.inputType === 'insertFromPaste'){ e.preventDefault(); }
+    });
+    els.hidden.addEventListener('input', onType);
+
+    $('#playground').addEventListener('click', ()=> els.hidden.focus());
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Tab'){ e.preventDefault(); els.hidden.focus(); }
+    });
+
+    $$('.dur').forEach(b=> b.addEventListener('click', ()=>{ duration = parseInt(b.dataset.duration,10); setActive('.dur', b); reset(); }));
+    $$('.mode').forEach(b=> b.addEventListener('click', ()=>{ mode = b.dataset.mode; setActive('.mode', b); reset(); }));
+
+    els.copyResult.addEventListener('click', async()=>{
+      const txt = `বাংলা টাইপিং টেস্ট — WPM: ${els.rWpm.textContent}, Accuracy: ${els.rAcc.textContent}, Correct Words: ${els.rCorrectWords.textContent}, Keystrokes: ${els.rKeystrokes.textContent}`;
+      try{ await navigator.clipboard.writeText(txt); alert('কপি হয়েছে!'); }catch{ alert('কপি করা যায়নি'); }
+    });
+
+    // Custom text support
+    $('#setCustomText').addEventListener('click', ()=>{
+      const txt = $('#customText').value.trim();
+      if(!txt) return;
+      words = txt.split(' ').filter(Boolean);
+      currentWordIndex = 0; currentInput=''; correctChars=0; wrongChars=0; keystrokes=0; correctWords=0;
+      els.hidden.value=''; els.results.classList.add('hidden');
+      renderWords(); updateStats(); els.hidden.focus();
+    });
+
+    // Modal close
+    $('#closeModal').addEventListener('click', ()=>{
+      $('#resultModal').classList.add('hidden');
+    });
+
+    // Init
+    primeButtons();
+    reset();
+  </script>
+</body>
+</html>
