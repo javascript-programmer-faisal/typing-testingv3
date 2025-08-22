@@ -7,7 +7,21 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* caret */
-    .caret::after { content: ""; position: absolute; width: 2px; height: 1.4em; background: currentColor; animation: blink 1s step-end infinite; margin-left: -1px; }
+    .caret {
+      position: relative;
+    }
+    .caret::after {
+      content: "";
+      position: absolute;
+      left: 100%;
+      top: 0;
+      width: 2px;
+      height: 1.4em;
+      background: currentColor;
+      animation: blink 1s step-end infinite;
+      margin-left: -1px;
+      transition: left 0.15s;
+    }
     @keyframes blink { 50% { opacity: 0; } }
     .no-select { user-select: none; }
     .word span { position: relative; }
@@ -226,7 +240,9 @@
       active.classList.add('bg-yellow-50','rounded','ring','ring-yellow-200');
       // caret
       $$('.char').forEach(c=>c.classList.remove('caret'));
-      const pos = Math.min(currentInput.length, active.children.length-1);
+      let pos = currentInput.length;
+      if(pos >= active.children.length) pos = active.children.length - 1;
+      if(pos < 0) pos = 0;
       const target = active.children[pos];
       if(target) target.classList.add('caret');
       // scroll into view (always show active word)
@@ -375,6 +391,26 @@
       if(e.inputType === 'insertFromPaste'){ e.preventDefault(); }
     });
     els.hidden.addEventListener('input', onType);
+    els.hidden.addEventListener('keydown', function(e) {
+      // If Backspace pressed and input is empty and not at first word
+      if (e.key === 'Backspace' && currentInput === '' && currentWordIndex > 0) {
+        e.preventDefault();
+        currentWordIndex--;
+        // Restore previous word as input for editing
+        const prevWord = words[currentWordIndex];
+        currentInput = '';
+        els.hidden.value = '';
+        highlightCurrent();
+        // Optional: reset color of previous word
+        const active = $(`.word[data-index="${currentWordIndex}"]`);
+        if (active) {
+          $$('.char', active).forEach(c => {
+            c.classList.remove('text-green-600','text-red-600','text-gray-400');
+            c.classList.add('text-gray-500');
+          });
+        }
+      }
+    });
 
     $('#playground').addEventListener('click', ()=> els.hidden.focus());
     document.addEventListener('keydown', (e)=>{
